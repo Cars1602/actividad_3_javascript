@@ -5,18 +5,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>NexusPlay · Carrito de compras</title>
-    <link rel="stylesheet" href="estilos.css?v=20261113-8">
+    <link rel="stylesheet" href="/assets/estilos.min.css?v=auditoria6">
     <script defer src="/js/vendor/jquery.min.js"></script>
-    <script defer src="/js/interfaz.js?v=20261113-1"></script>
-    <script defer src="/js/inicio.js?v=20261113-6"></script>
+    <script defer src="/assets/interfaz.min.js?v=auditoria6"></script>
+    <script defer src="/assets/inicio.min.js?v=auditoria6"></script>
 </head>
 
-<body class="pagina-tienda">
+<body>
     <header>
         <div><span class="marca">NEXUS<span class="marca-acento">PLAY</span></span>
             <p>VIDEOJUEGOS / CATÁLOGO / CHECKOUT</p>
         </div><a class="secundario enlace" href="/admin.html">Panel admin</a>
-    </header>
+    <a class="secundario enlace" href="/auditoria.html">Auditoría 3G y seguridad</a></header>
     <main>
         <section class="intro">
             <p class="eyebrow">TU PRÓXIMA PARTIDA EMPIEZA AQUÍ</p>
@@ -25,11 +25,11 @@
         </section>
         <p id="mensaje" role="status" aria-live="polite"></p>
         <section id="aviso-pago" class="aviso-pago" role="status" aria-live="polite" hidden>
-            <h2 id="aviso-pago-titulo"></h2><p id="aviso-pago-detalle"></p>
+            <h2 id="aviso-pago-titulo"></h2>
+            <p id="aviso-pago-detalle"></p>
         </section>
-
         <div class="layout">
-            <section class="seccion-catalogo" aria-label="Catálogo de videojuegos">
+            <section>
                 <div class="titulo">
                     <h2>Explora los videojuegos</h2><span class="etiqueta">ELIGE TU SIGUIENTE AVENTURA</span>
                 </div>
@@ -37,95 +37,99 @@
                 <label class="buscar">Buscar videojuego<input id="buscar" type="search"
                         placeholder="Busca el título de un videojuego…"></label>
                 <div class="filtros-catalogo">
-                    <label>Categoría<select id="filtrar-categoria"><option value="">Todas las categorías</option></select></label>
-                    <label>Ordenar por<select id="orden-productos"><option value="recientes">Más recientes</option><option value="nombre">Nombre A–Z</option><option value="precio-asc">Menor precio</option><option value="precio-desc">Mayor precio</option></select></label>
+                    <label>Categoría<select id="filtrar-categoria">
+                            <option value="">Todas las categorías</option>
+                        </select></label>
+                    <label>Ordenar por<select id="orden-productos">
+                            <option value="recientes">Más recientes</option>
+                            <option value="nombre">Nombre A–Z</option>
+                            <option value="precio-asc">Menor precio</option>
+                            <option value="precio-desc">Mayor precio</option>
+                        </select></label>
                 </div>
-                <div class="resumen-catalogo"><p id="resultado-catalogo" role="status"></p><button type="button" id="limpiar-filtros" class="secundario" hidden>Limpiar filtros</button></div>
-                <div class="estado-inventario">
-                    <span id="estado-catalogo" role="status">Consultando inventario…</span>
-                    <time id="ultima-actualizacion"></time>
+                <div class="resumen-catalogo">
+                    <p id="resultado-catalogo" role="status"></p><button type="button" id="limpiar-filtros"
+                        class="secundario" hidden>Limpiar filtros</button>
                 </div>
-                <div id="catalogo-carga" class="catalogo-carga" aria-hidden="true"><article class="tarjeta-carga"><div class="portada-carga"></div><div class="texto-carga"><span></span><span></span><span></span></div></article><article class="tarjeta-carga"><div class="portada-carga"></div><div class="texto-carga"><span></span><span></span><span></span></div></article><article class="tarjeta-carga"><div class="portada-carga"></div><div class="texto-carga"><span></span><span></span><span></span></div></article><article class="tarjeta-carga"><div class="portada-carga"></div><div class="texto-carga"><span></span><span></span><span></span></div></article></div>
-                <div id="catalogo" aria-busy="true"></div>
-                <p id="sin-productos" hidden></p>
+                <div id="catalogo"></div>
+                <p id="sin-productos">Cargando videojuegos…</p>
                 <button id="reintentar-catalogo" class="secundario" hidden>Reintentar inventario</button>
             </section>
-            <aside id="panel-carrito" class="panel-carrito" aria-labelledby="titulo-carrito">
-                <div class="resumen-carrito">
-                    <div class="titulo">
-                        <h2 id="titulo-carrito">Tu carrito</h2><span id="contador">0 unidades</span>
-                        <button type="button" id="cerrar-carrito" class="secundario" aria-label="Cerrar carrito">Cerrar</button>
-                    </div>
-                    <div class="total"><span>Total de tu compra</span><strong id="total">Bs 0.00</strong></div>
+            <aside class="panel-carrito">
+                <div class="titulo">
+                    <h2>Tu carrito</h2><span id="contador">0 unidades</span>
                 </div>
-                <p id="aviso-carrito" class="aviso-carrito" role="status" hidden></p>
                 <div id="carrito"></div>
                 <p id="vacio">Tu próxima partida empieza aquí. Agrega un videojuego para armar tu compra.</p>
-                <button id="vaciar" class="secundario">Vaciar carrito</button>
+                <div class="total"><span>Total</span><strong id="total">Bs 0.00</strong></div><button id="vaciar"
+                    class="secundario">Vaciar carrito</button>
                 <form id="pago">
                     <h3>Forma de pago</h3>
-                    <label>Nombre del comprador<input id="cliente-nombre" maxlength="150" autocomplete="name" required></label>
-<label>Correo para recibir el PDF<input id="cliente-email" type="email" maxlength="254" autocomplete="email" required></label>
-<p class="ayuda">Enviaremos el comprobante a este correo cuando se confirme el pago.</p>
-<div class="opciones"><label><input type="radio" name="metodo" value="efectivo" checked>
-                            Efectivo</label><label><input type="radio" name="metodo" value="qr"> QR estático</label><label><input type="radio" name="metodo" value="mixto"> Efectivo + QR</label><label><input type="radio" name="metodo" value="qr_demo"> QR con monto (demo)</label>
+                    <div class="opciones"><label><input type="radio" name="metodo" value="efectivo" checked>
+                            Efectivo</label><label><input type="radio" name="metodo" value="qr"> QR
+                            estático</label><label><input type="radio" name="metodo" value="mixto"> Efectivo +
+                            QR</label><label><input type="radio" name="metodo" value="qr_demo"> QR con monto
+                            (demo)</label>
                     </div>
                     <div id="efectivo"><label>Efectivo recibido Bs<input id="recibido" type="number" min="0" step="0.01"
                                 placeholder="0.00"></label>
-                        <p id="resumen-saldo" hidden>Saldo a pagar por QR: <strong id="saldo-qr">Bs 0.00</strong></p><p id="resumen-cambio">Cambio: <strong id="cambio">Bs 0.00</strong></p>
+                        <p id="resumen-saldo" hidden>Saldo a pagar por QR: <strong id="saldo-qr">Bs 0.00</strong></p>
+                        <p id="resumen-cambio">Cambio: <strong id="cambio">Bs 0.00</strong></p>
                     </div>
                     <div id="qr" hidden>
-                        <label>Nombres y apellidos completos del titular de Yape<input id="nombre-pagador" maxlength="150" autocomplete="name" placeholder="Ej. Carlos Ademar Suarez Quispe"></label>
-                        <p class="ayuda">Escribe todos los nombres y apellidos como aparecen en Yape. El aviso debe corresponder a este pedido y al importe exacto.</p>
-                        <p>Pulsa Confirmar pago para registrar tu compra. Después transfiere el importe exacto con el QR y espera la confirmación aquí.</p><img id="imagen-qr"
-                            alt="QR bancario del negocio" hidden>
+                        <label>Nombres y apellidos completos del titular de Yape<input id="nombre-pagador"
+                                maxlength="150" autocomplete="name"
+                                placeholder="Ej. Carlos Ademar Suarez Quispe"></label>
+                        <p class="ayuda">Escribe todos los nombres y apellidos como aparecen en Yape. El aviso debe
+                            corresponder a este pedido y al importe exacto.</p>
+                        <p>Pulsa Confirmar pago para registrar tu compra. Después transfiere el importe exacto con el QR
+                            y espera la confirmación aquí.</p><img id="imagen-qr" alt="QR bancario del negocio" hidden>
                         <p id="estado-qr" role="status"></p>
                         <p class="ayuda">QR estático del negocio. Revisa el importe en tu banco y completa el pago. La
-                            página confirmará cuando llegue un aviso que coincida con tu nombre, importe y pedido. Si no coincide, lo revisará la administración.</p>
+                            página confirmará cuando llegue un aviso que coincida con tu nombre, importe y pedido. Si no
+                            coincide, lo revisará la administración.</p>
                     </div>
                     <section id="qr-demo" class="qr-demo" hidden>
                         <span class="etiqueta-demo">DEMOSTRACIÓN · NO VÁLIDO PARA PAGAR</span>
-                        <h3>QR con monto</h3><p>El importe se calcula con los productos y cantidades del carrito.</p>
+                        <h3>QR con monto</h3>
+                        <p>El importe se calcula con los productos y cantidades del carrito.</p>
                         <strong id="monto-demo">Bs 0.00</strong>
                         <img id="imagen-qr-demo" alt="QR de demostración con el monto del carrito" hidden>
                         <p id="estado-demo" role="status"></p>
-                        <p class="ayuda">Al escanearlo verás el importe como texto. Esta demostración no realiza cobros ni registra una venta.</p>
+                        <p class="ayuda">Al escanearlo verás el importe como texto. Esta demostración no realiza cobros
+                            ni registra una venta.</p>
                     </section><button id="cobrar" class="principal">Confirmar pago</button>
                 </form>
-
-            </aside>
-        </div>
-
                 <section id="seguimiento" hidden aria-live="polite">
                     <h3 id="numero-pedido"></h3>
-                    <ol id="progreso-pago" class="progreso-pago" aria-label="Progreso del pago">
-                        <li data-paso="registrado"><span aria-hidden="true">1</span>Pedido registrado</li>
-                        <li data-paso="esperando"><span aria-hidden="true">2</span>Esperando pago</li>
-                        <li data-paso="confirmado"><span aria-hidden="true">3</span>Pago confirmado</li>
-                    </ol>
                     <p id="importes-pedido"></p>
                     <p id="estado-pedido"></p>
                     <p id="estado-consulta" class="ayuda"></p>
                     <div id="comprobante-confirmado" class="comprobante-confirmado" hidden>
                         <svg class="check-pago" viewBox="0 0 120 120" role="img" aria-label="Pago confirmado">
-                            <defs><linearGradient id="verde-check" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b7f870"/><stop offset="1" stop-color="#219b31"/></linearGradient></defs>
-                            <circle cx="60" cy="60" r="53" fill="#eefde9" stroke="url(#verde-check)" stroke-width="8"/>
-                            <path d="M30 60 51 81 91 39" fill="none" stroke="url(#verde-check)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+                            <defs>
+                                <linearGradient id="verde-check" x1="0" y1="0" x2="1" y2="1">
+                                    <stop offset="0" stop-color="#b7f870" />
+                                    <stop offset="1" stop-color="#219b31" />
+                                </linearGradient>
+                            </defs>
+                            <circle cx="60" cy="60" r="53" fill="#eefde9" stroke="url(#verde-check)" stroke-width="8" />
+                            <path d="M30 60 51 81 91 39" fill="none" stroke="url(#verde-check)" stroke-width="15"
+                                stroke-linecap="round" stroke-linejoin="round" />
                         </svg>
-                        <h3>¡Pago recibido!</h3><p id="detalle-confirmacion"></p>
+                        <h3>¡Pago recibido!</h3>
+                        <p id="detalle-confirmacion"></p>
                         <p>Tu compra quedó registrada como pagada.</p>
-                        <a id="ver-factura" class="principal enlace-factura" target="_blank" rel="noopener noreferrer" hidden>Ver e imprimir factura</a>
                     </div>
                     <button type="button" id="verificar-pago" class="principal">Actualizar pago</button>
-                    <p class="ayuda">El estado se actualiza automáticamente. No vuelvas a pagar si ya transferiste. Conserva tu comprobante para cualquier revisión.</p>
+                    <p class="ayuda">El estado se actualiza automáticamente. No vuelvas a pagar si ya transferiste.
+                        Conserva tu comprobante para cualquier revisión.</p>
                 </section>
+            </aside>
+        </div>
+
         <footer>NexusPlay · Videojuegos y nuevas aventuras</footer>
     </main>
-    <button type="button" id="abrir-carrito" class="barra-carrito" aria-haspopup="dialog" aria-controls="carrito-movil">
-        <span><strong>Ver carrito</strong><small id="contador-movil">0 unidades</small></span>
-        <strong id="total-movil">Bs 0.00</strong>
-    </button>
-    <dialog id="carrito-movil" class="carrito-dialog" aria-labelledby="titulo-carrito"></dialog>
 </body>
 
 </html>

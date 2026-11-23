@@ -36,7 +36,7 @@ $(function () {
             const filas = detalle.map(item => {
                 const fila = $('<tr>');
                 const producto = $('<td>').appendTo(fila);
-                if (typeof item.imagen === 'string' && /^(https:\/\/|data:image\/(png|jpeg|webp);base64,)/i.test(item.imagen)) $('<img>').attr({src:item.imagen,alt:item.nombre}).addClass('portada-compra').appendTo(producto);
+                if (typeof item.imagen === 'string' && /^(https:\/\/|data:image\/(png|jpeg|webp);base64,)/i.test(item.imagen)) $('<img>').attr({src:item.imagen,alt:item.nombre,loading:'lazy',decoding:'async'}).addClass('portada-compra').appendTo(producto);
                 $('<strong>').text(item.nombre).appendTo(producto);
                 $('<td>').text(item.cantidad).appendTo(fila);
                 $('<td>').text(dinero(item.precio)).appendTo(fila);

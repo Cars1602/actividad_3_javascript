@@ -1,4 +1,6 @@
-import { enviarConfirmaciones } from './correo.js';
+import compression from 'compression';
+import { cabecerasSeguras, desinfectarInsumos } from './seguridad.js';
+import { registrarAuditoria, esquemaAuditoria } from './auditoria.js';
 import QRCode from 'qrcode';
 import { sincronizarRegistros } from './sheets-sync.js';
 import { normalizarNombre, reconciliarAviso } from './pagos-yape.js';
@@ -11,11 +13,14 @@ const app = express();
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 15000 });
 pool.on('error', () => console.error('Conexión interrumpida.'));
 app.disable('x-powered-by');
+app.use(cabecerasSeguras);
+app.use(compression({ threshold: 512 }));
 // En Render la administración requiere credenciales independientes de Neon.
 function igual(a, b) { return timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest()); }
 app.use((req, res, next) => {
-    const privada = ((req.path.startsWith('/api/productos/') || req.path.startsWith('/api/categorias/')) && req.method !== 'GET') || req.path.startsWith('/api/admin/') || req.path === '/admin.html' || ['/admin.js', '/js/admin.js'].includes(req.path) || req.path === '/api/ventas' && req.method === 'GET' || req.path.endsWith('/confirmar') || ['/api/productos', '/api/categorias', '/api/configuracion/qr'].includes(req.path) && req.method !== 'GET';
-    if (!privada || !process.env.ADMIN_PASSWORD) return next();
+    const privada = ((req.path.startsWith('/api/productos/') || req.path.startsWith('/api/categorias/')) && req.method !== 'GET') || req.path.startsWith('/api/admin/') || ['/admin.html','/auditoria.html','/assets/admin.min.js','/assets/auditoria.min.js'].includes(req.path) || ['/admin.js', '/js/admin.js'].includes(req.path) || req.path === '/api/ventas' && req.method === 'GET' || req.path.endsWith('/confirmar') || ['/api/productos', '/api/categorias', '/api/configuracion/qr'].includes(req.path) && req.method !== 'GET';
+    if (!privada || !process.env.ADMIN_PASSWORD)
+         return next();
     const header = req.headers.authorization || '';
     const raw = header.startsWith('Basic ') ? Buffer.from(header.slice(6), 'base64').toString() : '';
     const corte = raw.indexOf(':'); const usuario = raw.slice(0, corte), clave = raw.slice(corte + 1);
@@ -23,13 +28,15 @@ app.use((req, res, next) => {
     //requerimiento para la autenticación básica HTTP, con realm y charset para que el navegador muestre un diálogo de usuario/contraseña.
     res.set('WWW-Authenticate', 'Basic realm="NexusPlay Admin", charset="UTF-8"'); res.status(401).send('Acceso de administración requerido.');
 });
-app.get('/health', async (req, res) => { try { await pool.query('SELECT 1'); res.json({ estado: 'ok', version: 'catalogo-categorias-carrito-5' }); } catch { res.status(503).json({ estado: 'sin conexion' }); } });
+app.get('/health', async (req, res) => { try { await pool.query('SELECT 1'); res.json({ estado: 'ok', version: 'auditoria-3g-xss-6' }); } catch { res.status(503).json({ estado: 'sin conexion' }); } });
 app.use(express.json({ limit: '3mb' }));
+app.use(desinfectarInsumos);
+registrarAuditoria(app, pool);
 // Conserva las rutas usadas por páginas que el navegador tenga en caché.
 app.get('/app.js', (req, res) => res.redirect(308, '/js/inicio.js'));
 app.get('/admin.js', (req, res) => res.redirect(308, '/js/admin.js'));
 app.get('/jquery.min.js', (req, res) => res.redirect(308, '/js/vendor/jquery.min.js'));
-app.use(express.static(fileURLToPath(new URL('../public', import.meta.url))));
+app.use(express.static(fileURLToPath(new URL('../public', import.meta.url)), { maxAge: '1h', setHeaders(res, path) { if (path.endsWith('.html')) res.set('Cache-Control', 'no-cache'); } }));
 let sincronizandoSheets = false;
 async function sincronizarSheets() {
     if (sincronizandoSheets) return;
@@ -123,7 +130,25 @@ app.put('/api/configuracion/qr', async (req, res, next) => {
     if (!imagenValida(req.body.imagen)) return res.status(400).json({ error: 'Selecciona una imagen QR válida de hasta 1.5 MB.' });
     try { await pool.query('UPDATE tienda.configuracion SET qr_imagen=$1,actualizado_en=now() WHERE id=1', [req.body.imagen]); res.json({ mensaje: 'QR guardado para toda la tienda.' }); } catch (e) { next(e); }
 });
-app.get('/api/productos', async (req, res, next) => { try { res.json((await pool.query('SELECT * FROM tienda.productos ORDER BY id DESC')).rows); } catch (e) { next(e); } });
+// El catálogo no transporta base64: lazy loading puede aplazar la descarga real.
+app.get('/api/productos', async (req, res, next) => {
+    try {
+        const rows = (await pool.query("SELECT id,nombre,precio,stock,descripcion,categoria,md5(imagen) AS imagen_version,(imagen<>'') AS tiene_imagen FROM tienda.productos ORDER BY id DESC")).rows;
+        res.set('Cache-Control','no-cache').json(rows.map(({imagen_version,tiene_imagen,...p}) => ({...p, imagen:tiene_imagen ? '/api/productos/'+p.id+'/imagen?v='+imagen_version : ''})));
+    } catch(e) { next(e); }
+});
+app.get('/api/productos/:id/imagen', async (req, res, next) => {
+    if(!/^\d+$/.test(req.params.id)) return res.sendStatus(400);
+    try {
+        const p=(await pool.query('SELECT imagen,md5(imagen) AS version FROM tienda.productos WHERE id=$1',[req.params.id])).rows[0];
+        const m=p?.imagen?.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+        if(!m) return res.sendStatus(404);
+        res.set('ETag','"'+p.version+'"');
+        res.set('Cache-Control',req.query.v===p.version ? 'public, max-age=31536000, immutable' : 'no-cache');
+        if(req.fresh) return res.sendStatus(304);
+        res.type('image/'+m[1]).send(Buffer.from(m[2],'base64'));
+    } catch(e) { next(e); }
+});
 app.post('/api/productos', async (req, res, next) => {
     const { nombre, precio, stock, descripcion = "", categoria = "General", imagen = "" } = req.body;
     if (typeof descripcion !== "string" || descripcion.length > 500 || typeof categoria !== "string" || categoria.length > 60 || typeof imagen !== "string" || imagen.length > 2100000 || (imagen && !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(imagen))) return res.status(400).json({ error: "Descripción, categoría o imagen inválida (máximo 1.5 MB)." });
@@ -166,8 +191,7 @@ app.put('/api/productos/:id', async (req, res, next) => {
 // Consulta de estado con clave aleatoria, sin exponer ventas de otros compradores.
 app.get('/api/pedidos/:token', async (req, res, next) => {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.token)) return res.status(400).json({ error: 'Clave de pedido inválida.' });
-    res.set('Cache-Control', 'no-store');
-    try { const r = await pool.query('SELECT id,total,metodo,estado,monto_efectivo,monto_qr,qr_verificado,detalle,creado_en,recibido,nombre_pagador,correo_enviado_en,correo_error,cliente_email FROM tienda.ventas WHERE consulta_token=$1', [req.params.token]); if (!r.rowCount) return res.status(404).json({ error: 'Pedido no encontrado.' }); res.json({ ...r.rows[0], verificacion_excel: 'reemplazada_por_neon' }); } catch (e) { next(e); }
+    try { const r = await pool.query('SELECT id,total,metodo,estado,monto_efectivo,monto_qr,qr_verificado FROM tienda.ventas WHERE consulta_token=$1', [req.params.token]); if (!r.rowCount) return res.status(404).json({ error: 'Pedido no encontrado.' }); res.json({ ...r.rows[0], verificacion_excel: 'reemplazada_por_neon' }); } catch (e) { next(e); }
 });
 app.get('/api/admin/ventas/historial', async (req, res, next) => {
     const { estado = '', metodo = '', desde = '', hasta = '' } = req.query;
@@ -186,15 +210,14 @@ app.get('/api/admin/ventas/historial', async (req, res, next) => {
         c = await pool.connect(); await c.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
         const resumen = (await c.query(`SELECT count(*)::integer AS cantidad,count(*) FILTER(WHERE estado='pagado')::integer AS pagadas,count(*) FILTER(WHERE estado='pendiente')::integer AS pendientes,COALESCE(sum(total) FILTER(WHERE estado='pagado'),0) AS total_pagado,COALESCE(sum(total) FILTER(WHERE estado='pendiente'),0) AS total_pendiente FROM tienda.ventas${where}`, valores)).rows[0];
         const paginas = Math.max(1, Math.ceil(resumen.cantidad / 20)), actual = Math.min(pagina, paginas);
-        const ventas = (await c.query(`SELECT id,metodo,total,recibido,estado,detalle,creado_en,monto_efectivo,monto_qr,nombre_pagador,qr_verificado,cliente_nombre,cliente_email,correo_enviado_en,correo_error FROM tienda.ventas${where} ORDER BY creado_en DESC,id DESC LIMIT 20 OFFSET $${valores.length + 1}`, [...valores, (actual - 1) * 20])).rows;
+        const ventas = (await c.query(`SELECT id,metodo,total,recibido,estado,detalle,creado_en,monto_efectivo,monto_qr,nombre_pagador,qr_verificado FROM tienda.ventas${where} ORDER BY creado_en DESC,id DESC LIMIT 20 OFFSET $${valores.length + 1}`, [...valores, (actual - 1) * 20])).rows;
         await c.query('COMMIT'); res.json({ ventas, resumen, pagina: actual, paginas });
     } catch (e) { if (c) await c.query('ROLLBACK'); next(e); } finally { c?.release(); }
 });
 app.get('/api/ventas', async (req, res, next) => { try { res.json((await pool.query('SELECT * FROM tienda.ventas ORDER BY id DESC LIMIT 30')).rows); } catch (e) { next(e); } });
 // La transacción bloquea existencias y calcula el total con precios del servidor.
 app.post('/api/ventas', async (req, res, next) => {
-    const { items, metodo, recibido, nombre_pagador = '', cliente_nombre = '', cliente_email = '' } = req.body;
-    if (typeof cliente_nombre !== 'string' || !cliente_nombre.trim() || cliente_nombre.length > 150 || typeof cliente_email !== 'string' || cliente_email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cliente_email)) return res.status(400).json({error:'Escribe tu nombre y un correo electrónico válido.'});
+    const { items, metodo, recibido, nombre_pagador = '' } = req.body;
     if (typeof nombre_pagador !== 'string' || nombre_pagador.length > 150 || (nombre_pagador.trim() && normalizarNombre(nombre_pagador).split(' ').length < 2)) return res.status(400).json({ error: 'Escribe el nombre completo del titular que hará el pago QR.' });
     if (!['efectivo', 'qr', 'mixto'].includes(metodo) || !Array.isArray(items) || !items.length || items.length > 100) return res.status(400).json({ error: 'Carrito o método inválido.' });
     if (metodo !== 'efectivo' && !(await pool.query("SELECT 1 FROM tienda.configuracion WHERE id=1 AND qr_imagen<>''")).rowCount) return res.status(400).json({ error: 'El negocio aún no configuró su QR.' });
@@ -208,7 +231,7 @@ app.post('/api/ventas', async (req, res, next) => {
             if (!p || p.stock < i.cantidad) throw new Error('Existencias insuficientes. Actualiza el catálogo.');
             centavos += Math.round(Number(p.precio) * 100) * i.cantidad;
             if (!Number.isSafeInteger(centavos) || centavos > 99999999999999) throw new Error('Total demasiado alto.');
-            detalle.push({ id: p.id, nombre: p.nombre, precio: p.precio, cantidad: i.cantidad, imagen: p.imagen });
+            detalle.push({ id: p.id, nombre: p.nombre, precio: p.precio, cantidad: i.cantidad });
         }
         const total = centavos / 100;
         if (metodo === 'efectivo' && (!Number.isFinite(recibido) || recibido < total || recibido > 999999999999 || Math.abs(recibido * 100 - Math.round(recibido * 100)) > .001)) throw new Error('El efectivo debe cubrir el total y admitir máximo dos decimales.');
@@ -218,16 +241,14 @@ app.post('/api/ventas', async (req, res, next) => {
         for (const i of items) await c.query('UPDATE tienda.productos SET stock=stock-$1 WHERE id=$2', [i.cantidad, i.id]);
         await c.query('SELECT pg_advisory_xact_lock(853002)');
         const venta = (await c.query('INSERT INTO tienda.ventas(metodo,total,recibido,estado,detalle,monto_efectivo,monto_qr,nombre_pagador,nombre_pagador_clave) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *', [metodo, total, metodo !== 'qr' ? recibido : null, metodo === 'efectivo' ? 'pagado' : 'pendiente', JSON.stringify(detalle), efectivo, saldoQr, metodo === 'efectivo' ? '' : nombre_pagador.trim(), metodo === 'efectivo' ? '' : normalizarNombre(nombre_pagador)])).rows[0];
-        await c.query('UPDATE tienda.ventas SET cliente_nombre=$1,cliente_email=$2 WHERE id=$3', [cliente_nombre.trim(),cliente_email.trim(),venta.id]);
         await c.query('COMMIT'); res.status(201).json(venta);
     } catch (e) { if (c) await c.query('ROLLBACK'); if (e instanceof Error && ['Existencias', 'Total', 'El efectivo'].some(x => e.message.startsWith(x))) res.status(400).json({ error: e.message }); else next(e); } finally { c?.release(); }
 });
 app.post('/api/ventas/:id/confirmar', async (req, res, next) => {
     if (!/^\d+$/.test(req.params.id)) return res.sendStatus(400);
-    try { const r = await pool.query("UPDATE tienda.ventas SET estado='pagado',sheets_sincronizado_en=NULL WHERE id=$1 AND estado='pendiente' RETURNING *", [req.params.id]); if (!r.rowCount) return res.status(404).json({ error: 'Venta pendiente no encontrada.' }); res.json(r.rows[0]); } catch (e) { next(e); }
+    try { const r = await pool.query("UPDATE tienda.ventas SET estado='pagado',sheets_sincronizado_en=NULL WHERE id=$1 AND metodo IN ('qr','mixto') AND estado='pendiente' RETURNING *", [req.params.id]); if (!r.rowCount) return res.status(404).json({ error: 'Venta pendiente no encontrada.' }); res.json(r.rows[0]); } catch (e) { next(e); }
 });
-setInterval(() => enviarConfirmaciones(pool).catch(() => console.error('Correo pendiente de reintento.')), 15000).unref();
 app.use((err, req, res, next) => { console.error('Error de servicio:', err.code || 'desconocido'); res.status(503).json({ error: 'No se pudo completar la operación. Revisa la conexión con PostgreSQL.' }); });
-try { if (process.env.NODE_ENV === 'production' && !process.env.ADMIN_PASSWORD) throw new Error('Configura ADMIN_PASSWORD'); if (!process.env.DATABASE_URL) throw new Error('Falta DATABASE_URL'); await pool.query(await readFile(new URL('../schema.sql', import.meta.url), 'utf8')); await pool.query(await readFile(new URL('../migracion.sql', import.meta.url), 'utf8')); app.listen(process.env.PORT || 3001, '0.0.0.0', () => console.log('NexusPlay iniciado en puerto ' + (process.env.PORT || 3001))); } catch (e) { console.error('No se pudo iniciar. Configura DATABASE_URL y revisa Neon.', e.code || ''); await pool.end(); process.exitCode = 1; }
+try { if (process.env.NODE_ENV === 'production' && !process.env.ADMIN_PASSWORD) throw new Error('Configura ADMIN_PASSWORD'); if (!process.env.DATABASE_URL) throw new Error('Falta DATABASE_URL'); await pool.query(await readFile(new URL('../schema.sql', import.meta.url), 'utf8')); await pool.query(await readFile(new URL('../migracion.sql', import.meta.url), 'utf8')); await pool.query(esquemaAuditoria); app.listen(process.env.PORT || 3001, '0.0.0.0', () => console.log('NexusPlay iniciado en puerto ' + (process.env.PORT || 3001))); } catch (e) { console.error('No se pudo iniciar. Configura DATABASE_URL y revisa Neon.', e.code || ''); await pool.end(); process.exitCode = 1; }
 
 

@@ -1,0 +1,5 @@
+import {finalizePresentation} from 'file:///C:/Users/Carlos/.codex/plugins/cache/openai-primary-runtime/presentations/26.1112.11217/skills/presentations/container_tools/artifact_tool_utils.mjs';
+const root='C:/universidad materias/diseno web 2/actividad_3/documento/presentacion';
+const skill='C:/Users/Carlos/.codex/plugins/cache/openai-primary-runtime/presentations/26.1112.11217/skills/presentations';
+const result=await finalizePresentation({workspaceDir:root,candidatePath:root+'/build/candidate.pptx',finalPath:root+'/salida/NexusPlay_AJAX_JSON_con_imagenes.pptx',pythonExecutable:'C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntime.v26-1112-737-0_26.1112.737.0_x64__3k8sg7r9htsxt/dependencies/python/python.exe',integrityValidatorPath:skill+'/container_tools/inspect_presentation_package_integrity.py',layoutValidatorPath:skill+'/container_tools/inspect_presentation_layout_geometry.py',layoutArgs:['--expected-slide-size-emu','12191695,6858000'],explicitTotalSlideCount:10,verifyArtifactToolImport:true,receiptPath:root+'/build/validacion.json'});
+console.log(JSON.stringify(result));

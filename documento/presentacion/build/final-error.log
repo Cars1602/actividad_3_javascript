@@ -1,0 +1,16 @@
+node:internal/fs/promises:1774
+  return await PromisePrototypeThen(
+         ^
+
+Error: EPERM: operation not permitted, link 'C:\universidad materias\diseno web 2\actividad_3\documento\presentacion\salida\.NexusPlay_AJAX_JSON_con_imagenes.pptx.f246ca6f-dd55-4670-a891-c4ff90667618.validated' -> 'C:\universidad materias\diseno web 2\actividad_3\documento\presentacion\salida\NexusPlay_AJAX_JSON_con_imagenes.pptx'
+    at async Object.link (node:internal/fs/promises:1774:10)
+    at async finalizePresentation (file:///C:/Users/Carlos/.codex/plugins/cache/openai-primary-runtime/presentations/26.1112.11217/skills/presentations/container_tools/artifact_tool_utils.mjs:1018:5)
+    at async file:///C:/universidad%20materias/diseno%20web%202/actividad_3/documento/presentacion/build/finalizar.mjs:4:14 {
+  errno: -4048,
+  code: 'EPERM',
+  syscall: 'link',
+  path: 'C:\\universidad materias\\diseno web 2\\actividad_3\\documento\\presentacion\\salida\\.NexusPlay_AJAX_JSON_con_imagenes.pptx.f246ca6f-dd55-4670-a891-c4ff90667618.validated',
+  dest: 'C:\\universidad materias\\diseno web 2\\actividad_3\\documento\\presentacion\\salida\\NexusPlay_AJAX_JSON_con_imagenes.pptx'
+}
+
+Node.js v24.22.1

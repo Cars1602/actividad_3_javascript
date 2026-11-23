@@ -3,13 +3,24 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node --env-file-if-exists=.env js/server.js"
+    "start": "node --env-file-if-exists=.env js/server.js",
+    "build": "node scripts/build.mjs",
+    "prestart": "npm run build",
+    "test:auditoria": "node --test scripts/auditoria.test.mjs",
+    "audit:3g": "node scripts/auditar-3g.mjs",
+    "audit:seguridad": "node scripts/auditar-seguridad.mjs"
   },
   "dependencies": {
+    "compression": "^1.8.2",
+    "esbuild": "^0.28.2",
     "express": "^5.1.0",
+    "nodemailer": "^7.0.0",
+    "pdfkit": "^0.17.2",
     "pg": "^8.16.3",
     "qrcode": "^1.5.4",
-    "nodemailer": "^7.0.0",
-    "pdfkit": "^0.17.2"
+    "sanitize-html": "^2.18.2"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1"
   }
 }

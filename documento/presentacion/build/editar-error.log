@@ -1,0 +1,6 @@
+[artifact-tool] embedded_font_name_mismatch: EOT family "䐀攀氀愀 䜀漀琀栀椀挀 伀渀攀" does not match decoded SFNT name "Dela Gothic One".
+[artifact-tool] embedded_font_name_mismatch: EOT fullName "䐀攀氀愀 䜀漀琀栀椀挀 伀渀攀 刀攀最甀氀愀爀" does not match decoded SFNT name "Dela Gothic One Regular".
+[artifact-tool] embedded_font_name_mismatch: EOT family "䐀䴀 匀愀渀猀" does not match decoded SFNT name "DM Sans".
+[artifact-tool] embedded_font_name_mismatch: EOT fullName "䐀䴀 匀愀渀猀 刀攀最甀氀愀爀" does not match decoded SFNT name "DM Sans Regular".
+[artifact-tool] embedded_font_name_mismatch: EOT fullName "䐀䴀 匀愀渀猀 䈀漀氀搀" does not match decoded SFNT name "DM Sans Bold".
+[artifact-tool] embedded_font_face_mismatch: Decoded font reports weight 700 and italic=false, which does not match the authored regular face (expected weight 300-500 and italic=false).

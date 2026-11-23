@@ -127,7 +127,7 @@ $(function () {
             datos.append($('<small class="categoria">').text(p.categoria || 'General'),
                 $('<h3>').text(p.nombre), $('<strong>').text(dinero(p.precio)),
                 $('<p>').text(p.stock + (p.stock === 1 ? ' disponible' : ' disponibles')), $('<p>').text(p.descripcion || ''));
-            if (p.imagen) fila.append($('<img class="foto-producto">').attr({ src:p.imagen, alt:p.nombre }));
+            if (p.imagen) fila.append($('<img class="foto-producto">').attr({ src:p.imagen, alt:p.nombre, loading:'lazy', decoding:'async', width:640, height:360 }));
             else fila.append($('<div class="sin-foto">').text('Sin imagen'));
             const disponibilidad = p.stock === 0 ? 'agotado' : p.stock <= 3 ? 'ultimas' : 'disponible';
             fila.append($('<span class="disponibilidad">').addClass(disponibilidad)
@@ -144,7 +144,7 @@ $(function () {
         carrito.forEach(i=>{
             const fila=$('<article class="fila item-carrito">').attr('data-id',i.id);
             const cabecera=$('<div class="cabecera-item">');
-            if(i.imagen)cabecera.append($('<img class="miniatura-carrito">').attr({src:i.imagen,alt:i.nombre}));
+            if(i.imagen)cabecera.append($('<img class="miniatura-carrito">').attr({src:i.imagen,alt:i.nombre,loading:'lazy',decoding:'async'}));
             cabecera.append($('<div>').append($('<h3>').text(i.nombre),$('<small>').text(dinero(i.precio)+' por unidad')),
                 $('<button type="button" class="quitar secundario">').attr('aria-label','Quitar '+i.nombre).text('Quitar'));
             const acciones=$('<div class="acciones acciones-cantidad">');
@@ -279,8 +279,9 @@ $(function () {
     if (pedidoToken) consultarPago();
     const dialogo = document.getElementById('carrito-movil');
     const panel = document.getElementById('panel-carrito');
-    const contenedorCarrito = panel.parentElement;
+    const contenedorCarrito = panel?.parentElement;
     const vistaMovil = window.matchMedia('(max-width: 900px)');
+    if (dialogo && panel) {
     $('#abrir-carrito').on('click', () => {
         if (!vistaMovil.matches) return;
         dialogo.append(panel);
@@ -296,7 +297,8 @@ $(function () {
     });
     dialogo.addEventListener('click', event => { if (event.target === dialogo) dialogo.close(); });
     vistaMovil.addEventListener('change', () => { if (dialogo.open && !vistaMovil.matches) dialogo.close(); });
-    setInterval(() => cargar({ silenciosa: true }).catch(() => {}), 15000);
+    }
+    setInterval(() => cargar({ silenciosa: true }).catch(() => {}), navigator.connection?.saveData || ['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType) ? 60000 : 30000);
     setInterval(() => { if (!document.hidden) mostrarHoraActualizacion(); }, 15000);
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) cargar({ silenciosa: true }).catch(() => {});

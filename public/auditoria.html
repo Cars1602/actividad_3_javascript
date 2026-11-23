@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="robots" content="noindex"><title>Auditoría 3G y seguridad · NexusPlay</title>
+    <link rel="stylesheet" href="/assets/estilos.min.css?v=auditoria6">
+    <link rel="stylesheet" href="/assets/auditoria.min.css?v=auditoria6">
+    <script defer src="/assets/auditoria.min.js?v=auditoria6"></script>
+</head>
+<body>
+<header><div><span class="marca">NEXUS<span class="marca-acento">PLAY</span></span><p>RENDIMIENTO Y SEGURIDAD</p></div>
+    <nav><a class="enlace secundario" href="/">Tienda</a> <a class="enlace secundario" href="/admin.html">Administración</a></nav></header>
+<main class="auditoria">
+    <section class="intro"><p class="eyebrow">CONTROL DEL PROYECTO</p><h1>Una tienda más ligera.<br><span class="hero-acento">Comprueba cada mejora.</span></h1>
+    <p>Revisa la minificación, la carga de portadas, la protección contra XSS y la conexión con PostgreSQL.</p></section>
+    <div class="titulo"><p id="fecha-auditoria">Consultando comprobaciones…</p><button type="button" id="actualizar-auditoria">Actualizar comprobaciones</button></div>
+    <p id="estado-auditoria" role="status" aria-live="polite"></p>
+    <section class="resumen-auditoria" id="resumen-auditoria" aria-label="Resumen de comprobaciones"></section>
+    <div class="filtros-catalogo">
+        <label>Ver por estado<select id="filtro-estado"><option value="">Todos</option><option value="agregado">Sí agregado</option><option value="pendiente">Falta agregar</option><option value="verificado">Prueba realizada</option><option value="sin_medir">Sin medición</option></select></label>
+        <label>Ver por área<select id="filtro-area"><option value="">Todas las áreas</option><option value="rendimiento">Rendimiento y red 3G</option><option value="seguridad">Seguridad XSS</option><option value="base_datos">Base de datos</option></select></label>
+    </div>
+    <p id="conteo-controles" role="status"></p><section id="controles" class="controles" aria-label="Comprobaciones por requisito"></section>
+    <section class="historial"><h2>Reducción de los archivos</h2><p>Comparación de los archivos fuente con los que se entregan al navegador. Gzip es compresión de transferencia; minificación reduce el código.</p>
+    <div class="tabla-auditoria"><table><thead><tr><th>Archivo</th><th>Original</th><th>Minificado</th><th>Ahorro</th><th>Con gzip</th></tr></thead><tbody id="archivos"></tbody></table></div></section>
+    <section class="historial"><h2>Mediciones guardadas en PostgreSQL</h2><p>Una función implementada no equivale a una prueba superada. Las mediciones indican cuándo, dónde y con qué perfil se ejecutaron.</p><div id="historial-auditoria"></div></section>
+    <section class="historial"><h2>Cómo realizar la prueba 3G</h2>
+    <ol><li>En la carpeta del proyecto, ejecuta <code>npm install</code> y <code>npx playwright install chromium</code>.</li>
+    <li>Inicia la página con <code>npm start</code>. Configura <code>AUDIT_URL</code> si deseas medir el despliegue de Render; usa las credenciales de administración en tu entorno privado.</li>
+    <li>Ejecuta <code>npm run audit:3g</code>. El navegador simula 750 kb/s de descarga, 250 kb/s de subida y 300 ms de latencia. No cambia la red de otros usuarios.</li>
+    <li>Ejecuta <code>npm run audit:seguridad</code> para comprobar entradas XSS, cabeceras y representación en el navegador. Después pulsa Actualizar comprobaciones.</li></ol>
+    <p>Las pruebas no compran productos ni confirman pagos. No son una certificación de seguridad ni sustituyen una medición con un teléfono y una red 3G reales.</p>
+    <p>Referencias: <a href="https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html">Prevención XSS de OWASP</a> · <a href="https://developer.chrome.com/docs/devtools/network/reference/">Medición de red con Chrome DevTools</a></p>
+    </section>
+</main></body></html>

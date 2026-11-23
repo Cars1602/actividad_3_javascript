@@ -4,7 +4,9 @@ import { limpiarTexto } from './seguridad.js';
 
 export const esquemaAuditoria = `CREATE TABLE IF NOT EXISTS tienda.auditorias_web (
  id bigserial PRIMARY KEY, creado_en timestamptz NOT NULL DEFAULT now(),
- tipo text NOT NULL CHECK(tipo IN ('red_3g','seguridad')), resultado jsonb NOT NULL)`;
+ tipo text NOT NULL CHECK(tipo IN ('red_3g','seguridad','navegador')), resultado jsonb NOT NULL);
+ ALTER TABLE tienda.auditorias_web DROP CONSTRAINT IF EXISTS auditorias_web_tipo_check;
+ ALTER TABLE tienda.auditorias_web ADD CONSTRAINT auditorias_web_tipo_check CHECK(tipo IN ('red_3g','seguridad','navegador'))`;
 
 export function registrarAuditoria(app, pool) {
     app.get('/api/admin/auditoria', async (req, res, next) => {
@@ -32,6 +34,7 @@ export function registrarAuditoria(app, pool) {
             const tiempoBD = Date.now() - base;
             const ultimaRed = historial.find(r => r.tipo === 'red_3g');
             const ultimoXss = historial.find(r => r.tipo === 'seguridad');
+            const ultimaVisual = historial.find(r => r.tipo === 'navegador');
             const fila = (id, nombre, area, implementado, detalle) => ({ id, nombre, area,
                 estado: implementado ? 'implementado' : 'pendiente', detalle });
             const controles = [
@@ -46,8 +49,9 @@ export function registrarAuditoria(app, pool) {
                 fila('bd', 'Conexión a PostgreSQL en Neon', 'base_datos', conexionBD, conexionBD ? cantidad + ' productos consultados; ' + tiempoBD + ' ms para consultar productos e informes. Los informes se guardan en tienda.auditorias_web.' : 'No se pudo consultar PostgreSQL. Revisa DATABASE_URL, conectividad y migraciones; las mediciones guardadas no están disponibles.'),
                 { id:'3g', nombre:'Medición en navegador con red 3G', area:'rendimiento', estado:ultimaRed ? 'verificado' : 'sin_medir',
                     detalle:ultimaRed ? 'Última medición guardada: ' + new Date(ultimaRed.creado_en).toISOString() + '. Consulta tiempos, perfil y alcance abajo.' : 'Aún no hay una medición guardada. Ejecuta npm run audit:3g. La presencia del código no acredita rendimiento 3G.' },
-                { id:'pruebas-xss', nombre:'Pruebas HTTP y DOM contra XSS', area:'seguridad', estado:ultimoXss ? (ultimoXss.resultado.correcto ? 'verificado' : 'pendiente') : 'sin_medir',
-                    detalle:ultimoXss ? 'Resultado de las pruebas guardadas: ' + (ultimoXss.resultado.correcto ? 'superadas.' : 'hay fallos; revisar informe.') : 'Ejecuta npm run audit:seguridad para probar el servidor y el navegador sin modificar productos.' }
+                { id:'visual', nombre:'Medición visual desde esta página', area:'rendimiento', estado:ultimaVisual ? 'verificado' : 'sin_medir', detalle:ultimaVisual ? 'Medición guardada de '+ultimaVisual.resultado.destino+'. Perfil declarado por el usuario; consulta el alcance en el historial.' : 'Pulsa Probar carga de la tienda para realizar una medición en tu navegador.' },
+                { id:'pruebas-xss', nombre:'Pruebas de protección XSS', area:'seguridad', estado:ultimoXss ? (ultimoXss.resultado.correcto ? 'verificado' : 'pendiente') : 'sin_medir',
+                    detalle:ultimoXss ? (ultimoXss.resultado.correcto ? 'Pruebas superadas. ' : 'Hay fallos; revisar informe. ') + (ultimoXss.resultado.alcance || 'Consulta el detalle del informe.') : 'Ejecuta npm run audit:seguridad para probar el servidor y el navegador sin modificar productos.' }
             ];
             res.set('Cache-Control', 'no-store').json({ controles, manifiesto, historial, consultado_en:new Date().toISOString() });
         } catch (e) { next(e); }
@@ -59,11 +63,12 @@ export function registrarAuditoria(app, pool) {
     });
     app.post('/api/admin/auditoria/informes', async (req, res, next) => {
         const { tipo, resultado } = req.body || {};
-        if (!['red_3g','seguridad'].includes(tipo) || !resultado || typeof resultado !== 'object' || Array.isArray(resultado) || JSON.stringify(resultado).length > 60000)
+        if (!['red_3g','seguridad','navegador'].includes(tipo) || !resultado || typeof resultado !== 'object' || Array.isArray(resultado) || JSON.stringify(resultado).length > 60000)
             return res.status(400).json({ error:'Informe inválido.' });
         if (tipo === 'red_3g' && (resultado.perfil !== '3G simulada' || !Array.isArray(resultado.muestras) || !resultado.muestras.length || resultado.muestras.length > 10 ||
             resultado.muestras.some(m => !Number.isFinite(m.duracion_ms) || m.duracion_ms < 0 || !Number.isFinite(m.bytes_transferidos) || m.bytes_transferidos < 0)))
             return res.status(400).json({ error:'Métricas 3G inválidas.' });
+        if (tipo === 'navegador' && (resultado.destino !== (req.headers.origin || '') || !Number.isFinite(resultado.catalogo_ms) || resultado.catalogo_ms < 0 || !Number.isFinite(resultado.bytes_transferidos) || resultado.bytes_transferidos < 0)) return res.status(400).json({ error:'Medición visual inválida.' });
         if (tipo === 'seguridad' && (typeof resultado.correcto !== 'boolean' || !Array.isArray(resultado.pruebas))) return res.status(400).json({ error:'Pruebas inválidas.' });
         try { const r = await pool.query('INSERT INTO tienda.auditorias_web(tipo,resultado) VALUES($1,$2) RETURNING id,creado_en', [tipo, JSON.stringify(resultado)]);
             res.status(201).json(r.rows[0]); } catch (e) { next(e); }

@@ -33,8 +33,11 @@
             }));
             $('historial-auditoria').replaceChildren(...datos.historial.map(m=>{
                 const e=elemento('article',undefined,'medicion');
-                e.append(elemento('h3',(m.tipo==='red_3g'?'Prueba de red 3G':'Pruebas de seguridad')+' · '+new Date(m.creado_en).toLocaleString('es-BO')));
-                if(m.tipo==='red_3g'){
+                e.append(elemento('h3',(m.tipo==='navegador'?'Prueba visual en la página':m.tipo==='red_3g'?'Prueba de red 3G':'Pruebas de seguridad')+' · '+new Date(m.creado_en).toLocaleString('es-BO')));
+                if(m.tipo==='navegador'){
+                    e.append(elemento('p','Página medida: '+m.resultado.destino+' · '+(m.resultado.red_declarada==='3g_devtools'?'3G declarada por el usuario en DevTools':'Conexión actual del navegador')),
+                        elemento('p','Catálogo en '+(m.resultado.catalogo_ms/1000).toFixed(2)+' s · '+kb(m.resultado.bytes_transferidos)+' transferidos · '+m.resultado.portadas_lazy+' portadas diferidas.'));
+                }else if(m.tipo==='red_3g'){
                     e.append(elemento('p','Página medida: '+m.resultado.destino+' · Red 3G simulada, '+m.resultado.descarga_kbps+' kb/s y '+m.resultado.latencia_ms+' ms de latencia.'));
                     for(const muestra of m.resultado.muestras)e.append(elemento('p','Caché '+muestra.cache+': catálogo en '+(muestra.catalogo_ms/1000).toFixed(2)+' s · muestra completa en '+(muestra.duracion_ms/1000).toFixed(2)+' s · '+kb(muestra.bytes_transferidos)+' transferidos.'));
                     e.append(elemento('p',m.resultado.objetivo_cumplido?'El catálogo cumplió el objetivo del proyecto de 8 segundos en ambas muestras.':'El catálogo no cumplió el objetivo del proyecto o la medición registró errores.'));

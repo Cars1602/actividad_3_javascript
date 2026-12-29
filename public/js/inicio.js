@@ -211,6 +211,23 @@ $(function () {
     async function cargarQR() { try { const c = await api('configuracion'); if (c.qr_imagen) { $('#imagen-qr').attr('src', c.qr_imagen).prop('hidden', false); $('#estado-qr').text(''); } else { $('#imagen-qr').removeAttr('src').prop('hidden', true); $('#estado-qr').text('El negocio todavía no configuró su QR.'); } } catch (e) { $('#imagen-qr').removeAttr('src').prop('hidden', true); fallo(e); } }
 
     let temporizadorPago = null, consultandoPago = false;
+    function reiniciarCompra(aviso) {
+        clearTimeout(temporizadorPago);
+        pedidoToken = '';
+        confirmacionMostrada = null;
+        try { localStorage.removeItem('nexus-pedido'); } catch { }
+        $('#seguimiento,#aviso-pago,#comprobante-confirmado').prop('hidden', true);
+        $('#seguimiento').removeClass('pago-confirmado');
+        const formulario = document.getElementById('pago');
+        if (formulario) formulario.reset();
+        $('#recibido').val('');
+        $('#nombre-pagador').val('');
+        $('[name=metodo][value=efectivo]').prop('checked', true).trigger('change');
+        carrito = [];
+        $('#aviso-carrito').prop('hidden', true);
+        dibujar();
+        if (aviso) mensaje(aviso, false, formulario);
+    }
     async function consultarPago(manual = false) {
         if (!pedidoToken || consultandoPago) return;
         const clave = pedidoToken;
@@ -229,7 +246,11 @@ $(function () {
     }
     let confirmacionMostrada = null;
     function mostrarPedido(v) {
-        const pagado = v.estado === 'pagado', qrRecibido = Boolean(v.qr_verificado);
+        if (v.estado === 'pagado') {
+            reiniciarCompra('Pedido #' + v.id + ' pagado. Ya puedes hacer otra compra.');
+            return;
+        }
+        const pagado = false, qrRecibido = Boolean(v.qr_verificado);
         $('#progreso-pago li').removeClass('completado actual').removeAttr('aria-current');
         $('#progreso-pago [data-paso=registrado]').addClass('completado');
         $('#progreso-pago [data-paso=esperando]').toggleClass('completado', pagado).toggleClass('actual', !pagado);
@@ -273,8 +294,10 @@ $(function () {
         ocupado = true; $('#pago input,#carrito input,#carrito button,#catalogo button').prop('disabled', true); dibujar(); $('#carrito input,#carrito button').prop('disabled', true);
         try {
             const v = await api('ventas', 'POST', { items: carrito.map(i => ({ id: i.id, cantidad: i.cantidad })), metodo, recibido: Number($('#recibido').val()), cliente_nombre: clienteNombre, cliente_email: clienteEmail, nombre_pagador: ($('#nombre-pagador').val() || '').trim() });
-            pedidoToken = v.consulta_token; try { localStorage.setItem('nexus-pedido', pedidoToken); } catch { }
-            mostrarPedido(v); carrito = []; $('#aviso-carrito').prop('hidden', true); $('#recibido').val(''); mensaje('Pedido #' + v.id + ' registrado. Consulta el resultado en «Actualizar pago».', false, this); await cargar({ forzar: true });
+            carrito = []; $('#aviso-carrito').prop('hidden', true); $('#recibido').val('');
+            if (v.estado === 'pagado') mostrarPedido(v);
+            else { pedidoToken = v.consulta_token; try { localStorage.setItem('nexus-pedido', pedidoToken); } catch { } mostrarPedido(v); mensaje('Pedido #' + v.id + ' registrado. Consulta el resultado en «Actualizar pago».', false, this); }
+            await cargar({ forzar: true });
         } catch (e) { fallo(e, this); } finally {
             ocupado = false;
             $('#pago input,#catalogo button').prop('disabled', false);

@@ -6,7 +6,11 @@ $(function () {
     const total = () => carrito.reduce((s, i) => s + Math.round(Number(i.precio) * 100) * i.cantidad, 0) / 100;
     const mensaje = NexusUI.mensaje;
     async function api(ruta, method = 'GET', data) { return $.ajax({ url: '/api/' + ruta, method, contentType: 'application/json', data: data ? JSON.stringify(data) : undefined }); }
-    function fallo(e, formulario) { mensaje(e.responseJSON?.error || 'No se pudo conectar con el servidor.', true, formulario); }
+    function fallo(e, formulario) {
+        if (e?.responseJSON?.error) return mensaje(e.responseJSON.error, true, formulario);
+        if (e instanceof Error) return mensaje('No se pudo registrar el pedido. Recarga la página e inténtalo de nuevo.', true, formulario);
+        mensaje('No se pudo conectar con el servidor.', true, formulario);
+    }
     let cargaCatalogo = null, ultimaActualizacion = null;
     let catalogoCargado = false;
     const productosActualizados = new Set();
@@ -261,10 +265,14 @@ $(function () {
         const metodo = $('[name=metodo]:checked').val();
         if(metodo==='qr_demo'){clearTimeout(temporizadorDemo);try{await generarDemo();}catch(e){fallo(e);}return;}
         if (metodo !== 'efectivo' && !$('#imagen-qr').attr('src')) return mensaje('El negocio aún no configuró su QR.', true, this);
+        const clienteNombre = ($('#cliente-nombre').val() || '').trim();
+        const clienteEmail = ($('#cliente-email').val() || '').trim();
+        if (clienteNombre.length < 3 || clienteNombre.length > 150) return mensaje('Escribe tu nombre y apellidos para el comprobante.', true, this);
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clienteEmail) || clienteEmail.length > 254) return mensaje('Escribe un correo válido para enviarte la factura.', true, this);
         if (!confirm('¿Registrar este pago por ' + dinero(total()) + ' para su verificación?')) return;
         ocupado = true; $('#pago input,#carrito input,#carrito button,#catalogo button').prop('disabled', true); dibujar(); $('#carrito input,#carrito button').prop('disabled', true);
         try {
-            const v = await api('ventas', 'POST', { items: carrito.map(i => ({ id: i.id, cantidad: i.cantidad })), metodo, recibido: Number($('#recibido').val()), cliente_nombre: $('#cliente-nombre').val().trim(), cliente_email: $('#cliente-email').val().trim(), nombre_pagador: $('#nombre-pagador').val().trim() });
+            const v = await api('ventas', 'POST', { items: carrito.map(i => ({ id: i.id, cantidad: i.cantidad })), metodo, recibido: Number($('#recibido').val()), cliente_nombre: clienteNombre, cliente_email: clienteEmail, nombre_pagador: ($('#nombre-pagador').val() || '').trim() });
             pedidoToken = v.consulta_token; try { localStorage.setItem('nexus-pedido', pedidoToken); } catch { }
             mostrarPedido(v); carrito = []; $('#aviso-carrito').prop('hidden', true); $('#recibido').val(''); mensaje('Pedido #' + v.id + ' registrado. Consulta el resultado en «Actualizar pago».', false, this); await cargar({ forzar: true });
         } catch (e) { fallo(e, this); } finally {

@@ -5,10 +5,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>NexusPlay · Carrito de compras</title>
-    <link rel="stylesheet" href="/assets/estilos.min.css?v=auditoria6">
+    <link rel="stylesheet" href="/assets/estilos.min.css?v=checkout1">
     <script defer src="/js/vendor/jquery.min.js"></script>
-    <script defer src="/assets/interfaz.min.js?v=auditoria6"></script>
-    <script defer src="/assets/inicio.min.js?v=auditoria6"></script>
+    <script defer src="/assets/interfaz.min.js?v=checkout1"></script>
+    <script defer src="/assets/inicio.min.js?v=checkout1"></script>
 </head>
 
 <body>
@@ -64,6 +64,10 @@
                 <div class="total"><span>Total</span><strong id="total">Bs 0.00</strong></div><button id="vaciar"
                     class="secundario">Vaciar carrito</button>
                 <form id="pago">
+                    <label>Nombre y apellidos<input id="cliente-nombre" maxlength="150" autocomplete="name" required
+                            placeholder="Ej. Carlos Ademar Suarez"></label>
+                    <label>Correo para la factura<input id="cliente-email" type="email" maxlength="254"
+                            autocomplete="email" required placeholder="tu@correo.com"></label>
                     <h3>Forma de pago</h3>
                     <div class="opciones"><label><input type="radio" name="metodo" value="efectivo" checked>
                             Efectivo</label><label><input type="radio" name="metodo" value="qr"> QR

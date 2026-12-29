@@ -191,7 +191,7 @@ app.put('/api/productos/:id', async (req, res, next) => {
 // Consulta de estado con clave aleatoria, sin exponer ventas de otros compradores.
 app.get('/api/pedidos/:token', async (req, res, next) => {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.token)) return res.status(400).json({ error: 'Clave de pedido inválida.' });
-    try { const r = await pool.query('SELECT id,total,metodo,estado,monto_efectivo,monto_qr,qr_verificado FROM tienda.ventas WHERE consulta_token=$1', [req.params.token]); if (!r.rowCount) return res.status(404).json({ error: 'Pedido no encontrado.' }); res.json({ ...r.rows[0], verificacion_excel: 'reemplazada_por_neon' }); } catch (e) { next(e); }
+    try { const r = await pool.query('SELECT id,total,metodo,estado,monto_efectivo,monto_qr,qr_verificado,detalle,creado_en,nombre_pagador,recibido,cliente_nombre,cliente_email,correo_enviado_en,correo_error FROM tienda.ventas WHERE consulta_token=$1', [req.params.token]); if (!r.rowCount) return res.status(404).json({ error: 'Pedido no encontrado.' }); res.json({ ...r.rows[0], verificacion_excel: 'reemplazada_por_neon' }); } catch (e) { next(e); }
 });
 app.get('/api/admin/ventas/historial', async (req, res, next) => {
     const { estado = '', metodo = '', desde = '', hasta = '' } = req.query;
@@ -217,8 +217,11 @@ app.get('/api/admin/ventas/historial', async (req, res, next) => {
 app.get('/api/ventas', async (req, res, next) => { try { res.json((await pool.query('SELECT * FROM tienda.ventas ORDER BY id DESC LIMIT 30')).rows); } catch (e) { next(e); } });
 // La transacción bloquea existencias y calcula el total con precios del servidor.
 app.post('/api/ventas', async (req, res, next) => {
-    const { items, metodo, recibido, nombre_pagador = '' } = req.body;
+    const { items, metodo, recibido, nombre_pagador = '', cliente_nombre = '', cliente_email = '' } = req.body;
+    if (typeof cliente_nombre !== 'string' || cliente_nombre.trim().length < 3 || cliente_nombre.trim().length > 150) return res.status(400).json({ error: 'Escribe tu nombre y apellidos para el comprobante.' });
+    if (typeof cliente_email !== 'string' || cliente_email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cliente_email.trim())) return res.status(400).json({ error: 'Escribe un correo válido para enviarte la factura.' });
     if (typeof nombre_pagador !== 'string' || nombre_pagador.length > 150 || (nombre_pagador.trim() && normalizarNombre(nombre_pagador).split(' ').length < 2)) return res.status(400).json({ error: 'Escribe el nombre completo del titular que hará el pago QR.' });
+    if (metodo !== 'efectivo' && normalizarNombre(nombre_pagador).split(' ').filter(Boolean).length < 2) return res.status(400).json({ error: 'Escribe el nombre completo del titular que hará el pago QR.' });
     if (!['efectivo', 'qr', 'mixto'].includes(metodo) || !Array.isArray(items) || !items.length || items.length > 100) return res.status(400).json({ error: 'Carrito o método inválido.' });
     if (metodo !== 'efectivo' && !(await pool.query("SELECT 1 FROM tienda.configuracion WHERE id=1 AND qr_imagen<>''")).rowCount) return res.status(400).json({ error: 'El negocio aún no configuró su QR.' });
     const ids = new Set();
@@ -240,7 +243,7 @@ app.post('/api/ventas', async (req, res, next) => {
         const saldoQr = (centavos - Math.round(efectivo * 100)) / 100;
         for (const i of items) await c.query('UPDATE tienda.productos SET stock=stock-$1 WHERE id=$2', [i.cantidad, i.id]);
         await c.query('SELECT pg_advisory_xact_lock(853002)');
-        const venta = (await c.query('INSERT INTO tienda.ventas(metodo,total,recibido,estado,detalle,monto_efectivo,monto_qr,nombre_pagador,nombre_pagador_clave) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *', [metodo, total, metodo !== 'qr' ? recibido : null, metodo === 'efectivo' ? 'pagado' : 'pendiente', JSON.stringify(detalle), efectivo, saldoQr, metodo === 'efectivo' ? '' : nombre_pagador.trim(), metodo === 'efectivo' ? '' : normalizarNombre(nombre_pagador)])).rows[0];
+        const venta = (await c.query('INSERT INTO tienda.ventas(metodo,total,recibido,estado,detalle,monto_efectivo,monto_qr,nombre_pagador,nombre_pagador_clave,cliente_nombre,cliente_email) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *', [metodo, total, metodo !== 'qr' ? recibido : null, metodo === 'efectivo' ? 'pagado' : 'pendiente', JSON.stringify(detalle), efectivo, saldoQr, metodo === 'efectivo' ? '' : nombre_pagador.trim(), metodo === 'efectivo' ? '' : normalizarNombre(nombre_pagador), cliente_nombre.trim(), cliente_email.trim().toLowerCase()])).rows[0];
         await c.query('COMMIT'); res.status(201).json(venta);
     } catch (e) { if (c) await c.query('ROLLBACK'); if (e instanceof Error && ['Existencias', 'Total', 'El efectivo'].some(x => e.message.startsWith(x))) res.status(400).json({ error: e.message }); else next(e); } finally { c?.release(); }
 });
